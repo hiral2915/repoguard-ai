@@ -1,8 +1,29 @@
+# Python
 .venv/
 __pycache__/
+*.pyc
+.pytest_cache/
 *.db
+
+# Environment and secrets
 .env
+.env.*
+!.env.example
+
+# Frontend
 node_modules/
 .next/
+out/
 *.tsbuildinfo
 next-env.d.ts
+
+# Build and logs
+dist/
+build/
+*.log
+coverage/
+
+# System files
+.DS_Store
+Thumbs.db
+*.zip

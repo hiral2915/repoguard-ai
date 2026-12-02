@@ -1,24 +1,61 @@
 # RepoGuard AI — Progress and AI Handoff
 
 ## Current state
-- Active task: T01 — Foundation and UI
-- Completed tasks: None
-- Implementation status: Not started / not yet verified
-- Environment: Windows, VS Code; Claude Free (manual edits) and Codex (workspace edits)
-- Last verified Git commit: None recorded
+- Active task: T01 — Final verification
+- Implementation: Foundation and UI implemented
+- Environment: Windows 11, VS Code
+- Python: 3.12.10
+- Database: SQLite for lightweight local development
 
 ## Implemented functionality
-None verified yet.
+- Next.js, TypeScript and Tailwind CSS frontend
+- Responsive glassmorphism dashboard
+- Dark/light theme implementation
+- All 12 dashboard routes
+- FastAPI backend and Swagger documentation
+- Live backend health API
+- SQLAlchemy database configuration
+- Alembic migration 0001
+- Optional PostgreSQL and pgvector configuration
+- Environment validation
+- Frontend-backend integration
 
-## Latest batch
-- Changed files: None recorded
-- Commands executed: None recorded
-- Test/build results: Not run
-- Known errors/blockers: None assessed
-- Pending work: T01
+## Verified results
+- Backend dependency installation: Passed
+- Frontend dependency installation: Passed
+- Database migration: 0001 (head)
+- Backend startup: Passed
+- Frontend startup: Passed
+- API connectivity: Passed
+- Backend tests: 4 passed in 1.88 seconds
+- TypeScript checking: Passed
+- Production build: Passed
+- All 12 application routes compiled successfully
 
-## Next action
-Implement T01 from TASKS.md immediately. Check installed tools, scaffold frontend/backend, configure database and health API, build glassmorphism navigation, verify startup and update this file. No additional planning documents.
+## Issues resolved
+- Python launcher conflict resolved.
+- Python 3.12 virtual environment created.
+- Backend and frontend connection restored with local CORS configuration.
+
+## Known limitations
+- One non-blocking Starlette/AnyIO deprecation warning.
+- PostgreSQL and pgvector connectivity not yet verified.
+- Repository scanning and analysis functionality not implemented yet.
+- Manual navigation and theme verification pending.
+
+## Final T01 actions
+- Persist CORS configuration in config.py and .env.example.
+- Protect environment files through .gitignore.
+- Commit package-lock.json.
+- Verify navigation and theme switching.
+- Rerun affected checks and update TASKS.md.
+
+## Next task
+T02 — Repository ingestion and multi-language scanner.
+
+Implement secure repository import, immutable snapshots, language detection, Tree-sitter adapters, AST extraction, symbol and import indexing, file inventory, exclusions and real scan progress.
+
+Preserve the existing working foundation. Do not regenerate the project or introduce unnecessary dependencies.
 
 ## Handoff instructions
-After each batch, replace the latest batch details with actual changes, commands, test results, unresolved errors and exact next step (file/function if known). Record whether tests were run or only suggested. Keep TASKS.md synchronized. Preserve working code. When switching to Claude Free, attach this file, PROJECT_SPEC.md, TASKS.md, AGENTS.md and relevant source files/errors only. When switching to Codex, inspect actual workspace and Git changes before continuing. Never include secrets, private keys or .env contents. Do not claim manual edits were applied until confirmed.
+Read AGENTS.md, PROJECT_SPEC.md, TASKS.md and this file before continuing. Update progress after every implementation batch. Record actual test results and unresolved blockers. Never expose secrets or fabricate analysis results.
