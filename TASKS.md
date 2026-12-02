@@ -3,10 +3,13 @@
 
 Execute the first unfinished task in small runnable batches. Follow AGENTS.md and PROJECT_SPEC.md. Resume partial work instead of regenerating files. Each task requires real functionality, targeted tests, updated progress and a working startup path. Record unsupported capabilities and blockers. No formal planning phase.
 
-- [ ] T01 — Foundation and UI
+- [x] T01 — Foundation and UI
   Scaffold Next.js/TypeScript/Tailwind and FastAPI; PostgreSQL/pgvector configuration, migrations, environment validation, health API, lightweight local startup. Build responsive glassmorphism shell, reusable components, dark/light themes and all navigation routes with honest empty states. Verify dependencies and startup/build. Defer heavy optional services.
-- [ ] T02 — Repository ingestion and multi-language scanner
+- [x] T02 — Repository ingestion and multi-language scanner
   Secure local folder/ZIP/GitHub import, immutable snapshots, language inventory, Tree-sitter adapter registry, symbols/imports/line ranges, exclusions, incremental indexing and real progress/file tree. Enforce archive/path/URL limits. Test each supported language and publish capability matrix. Never execute imported code.
+  Verified locally on Python 3.12/SQLite. See README for adapter coverage and PROGRESS for verification details.
+  Repositories UI refined with display names, summary cards, language distribution, searchable file tree, and snapshot copy.
+  Repositories manages imports and history. Analysis opens the selected snapshot with live progress, language inventory, and file details.
 - [ ] T03 — Security and code quality
   Implement QualityGuard and SecureGuard: language-aware metrics, smells, documentation, testability, performance heuristics, Semgrep/Gitleaks/OSV/optional Trivy, dependency registry checks, redacted unified findings and real dashboard filters. Add known-defect fixtures and basic downloadable JSON/Markdown report. Unavailable tools must be visible. Deliver usable import-to-report workflow.
 - [ ] T04 — Semantic duplication and architecture

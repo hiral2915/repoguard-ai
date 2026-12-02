@@ -1,15 +1,33 @@
+from contextlib import asynccontextmanager
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 
-from .api import health
+from .api import health, repositories
 from .config import get_settings
 
 settings = get_settings()
-app = FastAPI(title="RepoGuard AI", version=settings.version)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if settings.env == "local":
+        try:
+            await run_in_threadpool(repositories.recover_interrupted_imports)
+        except SQLAlchemyError:
+            logging.getLogger(__name__).warning("Could not recover interrupted repository imports")
+    yield
+
+
+app = FastAPI(title="RepoGuard AI", version=settings.version, lifespan=lifespan)
 app.add_middleware(
-    CORSMiddleware, allow_origins=settings.origins, allow_methods=["GET"], allow_headers=["*"]
+    CORSMiddleware, allow_origins=settings.origins, allow_methods=["GET", "POST"], allow_headers=["*"]
 )
 app.include_router(health.router)
+app.include_router(repositories.router)
 
 
 def run() -> None:
