@@ -1,0 +1,24 @@
+
+# RepoGuard AI — Implementation Tasks
+
+Execute the first unfinished task in small runnable batches. Follow AGENTS.md and PROJECT_SPEC.md. Resume partial work instead of regenerating files. Each task requires real functionality, targeted tests, updated progress and a working startup path. Record unsupported capabilities and blockers. No formal planning phase.
+
+- [ ] T01 — Foundation and UI
+  Scaffold Next.js/TypeScript/Tailwind and FastAPI; PostgreSQL/pgvector configuration, migrations, environment validation, health API, lightweight local startup. Build responsive glassmorphism shell, reusable components, dark/light themes and all navigation routes with honest empty states. Verify dependencies and startup/build. Defer heavy optional services.
+- [ ] T02 — Repository ingestion and multi-language scanner
+  Secure local folder/ZIP/GitHub import, immutable snapshots, language inventory, Tree-sitter adapter registry, symbols/imports/line ranges, exclusions, incremental indexing and real progress/file tree. Enforce archive/path/URL limits. Test each supported language and publish capability matrix. Never execute imported code.
+- [ ] T03 — Security and code quality
+  Implement QualityGuard and SecureGuard: language-aware metrics, smells, documentation, testability, performance heuristics, Semgrep/Gitleaks/OSV/optional Trivy, dependency registry checks, redacted unified findings and real dashboard filters. Add known-defect fixtures and basic downloadable JSON/Markdown report. Unavailable tools must be visible. Deliver usable import-to-report workflow.
+- [ ] T04 — Semantic duplication and architecture
+  Normalized AST hashes, local embeddings, pgvector hybrid retrieval, cross-file clone detection, reuse recommendations, NetworkX dependency graph, cycles, architecture rules, Git diff impact and regression risks. React Flow visualization; calibrate similarity and report unresolved edges. Test and bound resource usage.
+- [ ] T05 — LLM intelligence and comprehensive reports
+  Configurable Gemini/OpenAI/Anthropic/Ollama adapters, structured outputs, RAG, consent, redaction, caching and token budgets. AI explanations, root causes, suggested patches, prioritized remediation and repository assistant. Consolidated PDF/CSV/JSON/Markdown reports across all engineering categories, evidence and coverage. Basic scanning/reporting works without LLM. No invented results.
+- [ ] T06 — Requirements and automated testing
+  IntentGuard extraction, ambiguity, approval/versioning, traceability and evidence status. TestGuard generation, approved language-specific runners, isolated execution, expected/actual, regression and coverage. Validate isolation before running imported code; fail closed. Implement configurable PASS/FAIL/REVIEW_REQUIRED gates and UI.
+- [ ] T07 — Integrations and research
+  CLI, least-privilege GitHub App and signed/idempotent PR checks, authenticated MCP, opt-in VS Code telemetry. Implement all nine research metrics, declared labels, delayed churn, valid PAER/dwell provenance, comparative dashboard and anonymized CSV. Test integrations and record unsupported features.
+- [ ] T08 — Validation, hardening and deployment
+  Audit against specification, remove mocks, verify multi-language fixtures, independent reference tests and precision/recall. Validate auth, repository authorization, ingestion, prompt injection, secret handling and isolation. Optimize indexing, run integration/E2E tests and production builds. Docker deployment, CI/CD, concise README and residual limitations. Do not enable unsafe execution or claim unverified coverage.
+
+## Completion rule
+Mark a task complete only when its acceptance checks pass. If partially implemented, leave unchecked and record exact remaining work in PROGRESS.md. Update both files after each batch, including manual Claude changes. Use Git checkpoints after verified work.
