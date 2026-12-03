@@ -10,8 +10,9 @@ Execute the first unfinished task in small runnable batches. Follow AGENTS.md an
   Verified locally on Python 3.12/SQLite. See README for adapter coverage and PROGRESS for verification details.
   Repositories UI refined with display names, summary cards, language distribution, searchable file tree, and snapshot copy.
   Repositories manages imports and history. Analysis opens the selected snapshot with live progress, language inventory, and file details.
-- [ ] T03 — Security and code quality
+- [x] T03 — Security and code quality
   Implement QualityGuard and SecureGuard: language-aware metrics, smells, documentation, testability, performance heuristics, Semgrep/Gitleaks/OSV/optional Trivy, dependency registry checks, redacted unified findings and real dashboard filters. Add known-defect fixtures and basic downloadable JSON/Markdown report. Unavailable tools must be visible. Deliver usable import-to-report workflow.
+  Local workflow passed 44 backend tests, Alembic check, typecheck, production build, Chrome viewport checks, live OSV verification, and native Windows scanner fixtures. Optional isolated image-runner deployment remains unverified.
 - [ ] T04 — Semantic duplication and architecture
   Normalized AST hashes, local embeddings, pgvector hybrid retrieval, cross-file clone detection, reuse recommendations, NetworkX dependency graph, cycles, architecture rules, Git diff impact and regression risks. React Flow visualization; calibrate similarity and report unresolved edges. Test and bound resource usage.
 - [ ] T05 — LLM intelligence and comprehensive reports

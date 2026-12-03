@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ScanPanel } from "@/components/scan-panel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Archive, Check, ChevronRight, Code, Copy, FileText, Folder, GitFork, Search, Settings2, ScanSearch, FolderGit2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
@@ -63,15 +64,15 @@ function Entries({ title, status, entries }: { title: string; status: string; en
   </section>;
 }
 
-function Tree({ branch, nested = false, expanded = false }: { branch: Branch; nested?: boolean; expanded?: boolean }) {
-  return <ul className={nested ? "ml-3 space-y-1 border-l border-violet-500/25 pl-2 sm:ml-5 sm:pl-3" : "space-y-1"}>
+function Tree({ branch, depth = 0, expanded = false }: { branch: Branch; depth?: number; expanded?: boolean }) {
+  return <ul className={depth > 0 && depth <= 5 ? "ml-1.5 space-y-1 border-l border-violet-500/25 pl-1.5 sm:ml-3 sm:pl-2" : "space-y-1"}>
     {Array.from(branch.dirs, ([name, child]) => <li key={name}>
       <details open={expanded || undefined}>
         <summary className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 hover:bg-violet-500/10 [&::-webkit-details-marker]:hidden">
           <ChevronRight size={14} className="shrink-0 [[open]>&]:rotate-90" /><Folder size={16} className="shrink-0 text-violet-600 dark:text-violet-300" />
           <span className="break-all font-medium">{name}</span>
         </summary>
-        <Tree branch={child} nested expanded={expanded} />
+        <Tree branch={child} depth={depth + 1} expanded={expanded} />
       </details>
     </li>)}
     {branch.files.map(file => {
@@ -222,7 +223,7 @@ export function RepositoryWorkspace({ view }: { view: "repositories" | "analysis
   const matches = current?.matches ?? 0;
   const PageIcon = analysis ? ScanSearch : FolderGit2;
   const linkedView = analysis ? "repositories" : "analysis";
-  return <div className="mx-auto max-w-7xl space-y-5 px-1 py-3 sm:px-3 sm:py-5">
+  return <div className="repository-layout space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
         <PageIcon className="text-violet-600 dark:text-violet-300" size={26} />{analysis ? "Analysis" : "Repositories"}
@@ -298,6 +299,7 @@ export function RepositoryWorkspace({ view }: { view: "repositories" | "analysis
       </>}
     </section>
     {analysis && current?.status === "completed" && <>
+      <ScanPanel key={current.id} mode="analysis" importId={current.id} />
       <Distribution languages={current.languages} />
       <section className="glass space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">

@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     port: int = 8000
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     import_root: str | None = None
+    semgrep_image: str = ""
+    gitleaks_image: str = ""
+    trivy_image: str = ""
+    semgrep_rules: str = ""
     env: str = "local"
     version: str = "0.1.0"
 
