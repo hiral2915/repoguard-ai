@@ -19,6 +19,7 @@ class RepositoryImport(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str | None] = mapped_column(String(120))
+    repository_key: Mapped[str | None] = mapped_column(String(64))
     kind: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(12))
     indexed: Mapped[int]
@@ -78,3 +79,56 @@ class ScanMetric(Base):
     scan_id: Mapped[str] = mapped_column(ForeignKey("scan_jobs.id"), primary_key=True)
     file: Mapped[str] = mapped_column(String(1024), primary_key=True)
     payload: Mapped[dict] = mapped_column(JSON)
+
+
+class IntelligenceRun(Base):
+    __tablename__ = "intelligence_runs"
+
+    import_id: Mapped[str] = mapped_column(ForeignKey("repository_imports.id"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16))
+    processed: Mapped[int]
+    total: Mapped[int]
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class ContextSyntax(Base):
+    __tablename__ = "context_syntax"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class ContextBlock(Base):
+    __tablename__ = "context_blocks"
+
+    import_id: Mapped[str] = mapped_column(ForeignKey("intelligence_runs.import_id"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    content_key: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class ContextEmbedding(Base):
+    __tablename__ = "context_embeddings"
+
+    content_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    model: Mapped[str] = mapped_column(String(64), primary_key=True)
+    vector: Mapped[list] = mapped_column(JSON)
+
+
+class AssistantSettings(Base):
+    __tablename__ = "assistant_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile: Mapped[dict] = mapped_column(JSON)
+
+
+class AssistantResponse(Base):
+    __tablename__ = "assistant_responses"
+    __table_args__ = (Index("ix_assistant_responses_scan", "scan_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    import_id: Mapped[str] = mapped_column(ForeignKey("repository_imports.id"))
+    scan_id: Mapped[str | None] = mapped_column(ForeignKey("scan_jobs.id"))
+    payload: Mapped[dict] = mapped_column(JSON)
+    approved: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

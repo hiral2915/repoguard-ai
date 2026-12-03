@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import context_jobs, scan_jobs
 from app.api import repositories
 from app.config import get_settings
 from app.db import Base, make_engine
@@ -65,6 +66,8 @@ def client(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'imports.db'}")
     Base.metadata.create_all(engine)
     monkeypatch.setattr(repositories, "engine", engine)
+    monkeypatch.setattr(scan_jobs, "engine", engine)
+    monkeypatch.setattr(context_jobs, "engine", engine)
     monkeypatch.setattr(get_settings(), "import_root", str(tmp_path))
     async def loopback(scope, receive, send):
         await app(dict(scope, client=("127.0.0.1", 50000)), receive, send)
@@ -109,12 +112,26 @@ def test_folder_snapshot_survives_source_change(client, tmp_path):
     assert client.get(f"{ROOT}/{outside}").json()["status"] == "failed"
 
 
-@pytest.mark.parametrize("name", ["../escape", "C:/escape", "a\\b", "/etc/passwd"])
+@pytest.mark.parametrize("name", ["../escape", "C:/escape", r"a\..\escape", r"\root\file",
+                                  r"\\server\share\file", "C:relative", "a/file:stream",
+                                  "a/NUL.txt", "a/parent. /file", "/etc/passwd"])
 def test_archive_path_rejection(name):
     # ZipFile normalizes backslashes when writing names on Windows.
     payload = make_zip((name.replace("\\", "~"), "text")).replace(b"~", b"\\")
     with pytest.raises(ValueError, match="path"):
         list(archive_files(payload, False))
+
+
+def test_windows_zip_paths_are_canonical_and_cannot_alias():
+    archive = make_zip(("src~nested~file.py", "pass")).replace(b"~", b"\\")
+    assert list(archive_files(archive, False)) == [("src/nested/file.py", b"pass")]
+    duplicate = make_zip(("src~file.py", "a"), ("SRC/file.py", "b")).replace(b"~", b"\\")
+    with pytest.raises(ValueError, match="duplicate"):
+        list(archive_files(duplicate, False))
+    with pytest.raises(ValueError, match="conflicting"):
+        list(archive_files(make_zip(("src/file.py", "a"), ("SRC", "b")), False))
+    with pytest.raises(ValueError, match="conflicting"):
+        list(archive_files(make_zip(("src/file.py", "a"), ("SRC/other.py", "b")), False))
 
 
 def test_zip_symlink_rejected():

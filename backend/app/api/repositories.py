@@ -1,6 +1,7 @@
 from collections import Counter
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from threading import BoundedSemaphore
 from time import monotonic
@@ -91,6 +92,11 @@ def index(import_id: str, kind: str, source: bytes | str):
             for path, file_digest in sorted(manifest):
                 snapshot.update(path.encode("utf-8") + b"\0" + bytes.fromhex(file_digest))
             job.snapshot = snapshot.hexdigest()
+            if not job.repository_key and kind == "folder":
+                job.repository_key = digest(("folder:" + os.path.normcase(str(Path(source).resolve()))).encode())
+            if not job.repository_key and kind == "github":
+                match = GITHUB.fullmatch(source)
+                job.repository_key = digest(("github:" + "/".join(match.groups()).lower()).encode())
             job.languages = dict(languages)
             job.status = "completed"
             db.commit()
@@ -115,10 +121,14 @@ def index(import_id: str, kind: str, source: bytes | str):
         slots.release()
 
 
-def create_job(kind: str, name: str | None = None) -> str:
+def create_job(kind: str, name: str | None = None, base_import: str | None = None) -> str:
     with Session(engine) as db:
         job_id = uuid4().hex
-        db.add(RepositoryImport(id=job_id, name=name, kind=kind, status="queued",
+        base = db.get(RepositoryImport, base_import) if base_import else None
+        if base_import and (not base or base.status != "completed" or base.kind != kind or kind != "zip"):
+            raise HTTPException(422, "Select a completed ZIP import as the repository baseline")
+        key = (base.repository_key or base.id) if base else None
+        db.add(RepositoryImport(id=job_id, name=name, kind=kind, status="queued", repository_key=key,
                                 indexed=0, skipped=0, reused=0))
         db.commit()
         return job_id
@@ -141,7 +151,8 @@ def recover_interrupted_imports():
 
 @router.post("/imports/{kind}", status_code=202)
 async def start(kind: str, request: Request, tasks: BackgroundTasks,
-                filename: str = Query("", max_length=255)):
+                filename: str = Query("", max_length=255),
+                base_import: str | None = Query(None, pattern=r"^[a-f0-9]{32}$")):
     local_only(request)
     media_type = request.headers.get("content-type", "").split(";")[0]
     expected = {"folder": "application/json", "github": "application/json", "zip": "application/zip"}
@@ -178,7 +189,7 @@ async def start(kind: str, request: Request, tasks: BackgroundTasks,
             match = GITHUB.fullmatch(source)
             basename = match.group(2) if match else ""
         name = "".join(char for char in basename if char.isprintable()).strip()[:120] or None
-        job_id = await run_in_threadpool(create_job, kind, name)
+        job_id = await run_in_threadpool(create_job, kind, name, base_import)
         tasks.add_task(index, job_id, kind, source)
         return {"id": job_id}
     except BaseException:
@@ -187,10 +198,10 @@ async def start(kind: str, request: Request, tasks: BackgroundTasks,
 
 
 def summary(job: RepositoryImport) -> dict:
-    return {key: getattr(job, key) for key in (
+    return {**{key: getattr(job, key) for key in (
         "id", "name", "kind", "status", "indexed", "skipped", "reused", "snapshot",
         "languages", "error", "created_at",
-    )}
+    )}, "repository_id": job.repository_key or job.id}
 
 
 @router.get("/imports")

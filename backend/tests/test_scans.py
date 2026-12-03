@@ -6,7 +6,7 @@ import httpx
 import pytest
 from sqlalchemy.orm import Session
 
-from app import dependency_checks, qualityguard, scan_jobs, tool_scans
+from app import context_jobs, dependency_checks, qualityguard, scan_jobs, tool_scans
 from app.api import repositories
 from app.db import Base, make_engine
 from app.findings import finding
@@ -25,6 +25,7 @@ def client(tmp_path, monkeypatch):
     Base.metadata.create_all(engine)
     monkeypatch.setattr(repositories, "engine", engine)
     monkeypatch.setattr(scan_jobs, "engine", engine)
+    monkeypatch.setattr(context_jobs, "engine", engine)
     monkeypatch.setattr(tool_scans.shutil, "which", lambda _: None)
 
     async def loopback(scope, receive, send):
@@ -171,14 +172,42 @@ def test_legacy_dependency_location_and_report_contents(client):
     assert "Public dependency lookup was disabled" in markdown
 
 
+@pytest.mark.parametrize("legacy", [{}, {"dependency": None}, {"dependency": {"osv_checked": 1}},
+                                   {"dependency": {"osv_checked": 1, "candidate_entries": 2, "reasons": None}}])
+def test_legacy_dependency_coverage_in_dashboards_and_exports(client, legacy):
+    upload = client.post("/api/repositories/imports/zip", headers={"Content-Type": "application/zip"},
+                         content=make_zip(("source.py", "def add_one(x):\n    return x + 1\n")))
+    scan_id = client.post(SCANS, json={"import_id": upload.json()["id"]}).json()["id"]
+    with Session(scan_jobs.engine) as db:
+        job = db.get(ScanJob, scan_id)
+        job.coverage = {key: value for key, value in job.coverage.items() if key != "dependency"}
+        job.coverage = {**job.coverage, **legacy, "tools": {**job.coverage["tools"], "osv": "PASSED"}}
+        db.commit()
+    url = f"{SCANS}/{scan_id}"
+    for category in ("security", "quality"):
+        coverage = client.get(url, params={"category": category}).json()["coverage"]
+        assert coverage["dependency_details"] == "UNVERIFIED"
+        assert coverage["tools"]["osv"] == "PASSED"
+    report = client.get(url + "/report/json").json()
+    assert report["scan"]["coverage"]["dependency_details"] == "UNVERIFIED"
+    markdown = client.get(url + "/report/markdown")
+    assert markdown.is_success and "Dependency coverage details are incomplete" in markdown.text
+    assert ("OSV checked 1 / 2" in markdown.text) == ("candidate_entries" in (legacy.get("dependency") or {}))
+    csv = client.get(url + "/report/csv")
+    assert csv.is_success and "dependency_details" in csv.text and "UNVERIFIED" in csv.text
+    pdf = client.get(url + "/report/pdf")
+    assert pdf.is_success and pdf.content.startswith(b"%PDF-")
+
+
 def test_dependency_coverage_counts_unpaired_manifests(client):
     upload = client.post("/api/repositories/imports/zip", headers={"Content-Type": "application/zip"},
                          content=make_zip(("app/package.json", "{}"),
                                           ("app/package-lock.json", '{"packages": {}}'),
                                           ("another/package.json", "{}")))
     scan_id = client.post(SCANS, json={"import_id": upload.json()["id"]}).json()["id"]
-    coverage = client.get(f"{SCANS}/{scan_id}").json()["coverage"]["dependency"]
-    assert coverage["unsupported_entries"] == 1
+    coverage = client.get(f"{SCANS}/{scan_id}").json()["coverage"]
+    assert coverage["dependency_details"] == "RECORDED"
+    assert coverage["dependency"]["unsupported_entries"] == 1
 
 
 def test_tool_evidence_omits_detector_output_secrets():

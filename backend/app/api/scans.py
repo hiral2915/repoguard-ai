@@ -11,10 +11,12 @@ from sqlalchemy.orm import Session
 
 from .. import scan_jobs
 from ..dependency_checks import coordinates
-from ..models import RepositoryFile, RepositoryImport, ScanFinding, ScanJob, ScanMetric
+from ..models import AssistantResponse, RepositoryFile, RepositoryImport, ScanFinding, ScanJob, ScanMetric
+from ..report_exports import csv_report, pdf_report, priority
 from ..qualityguard import DEFAULTS
 from ..scan_views import metric_overview, security_overview, view_finding
 from .repositories import local_only
+from .intelligence import markdown_intelligence, report_data
 
 router = APIRouter(prefix="/api/scans")
 Category = Literal["security", "quality"]
@@ -37,9 +39,16 @@ def get_job(db, scan_id):
 
 def summary(db, job):
     source = db.get(RepositoryImport, job.import_id)
+    coverage = dict(job.coverage)
+    dependency = coverage.get("dependency") or {}
+    count_fields = ("osv_checked", "candidate_entries", "unsupported_entries", "registry_checked")
+    recorded = (isinstance(dependency.get("reasons"), list)
+                and type(dependency.get("opted_in")) is bool
+                and all(type(dependency.get(field)) is int for field in count_fields))
+    coverage["dependency_details"] = "RECORDED" if recorded else "UNVERIFIED"
     return {"id": job.id, "import_id": job.import_id, "repository": source.name,
             "source_kind": source.kind, "snapshot": job.snapshot, "status": job.status,
-            "processed": job.processed, "total": job.total, "coverage": job.coverage,
+            "processed": job.processed, "total": job.total, "coverage": coverage,
             "cancel_requested": job.cancel_requested, "error": job.error,
             "options": job.options, "created_at": job.created_at.isoformat()}
 
@@ -152,7 +161,7 @@ def markdown_text(value):
 
 
 @router.get("/{scan_id}/report/{format}")
-def report(request: Request, scan_id: str, format: Literal["json", "markdown"]):
+def report(request: Request, scan_id: str, format: Literal["json", "markdown", "pdf", "csv"]):
     local_only(request)
     with Session(scan_jobs.engine) as db:
         job = get_job(db, scan_id)
@@ -161,19 +170,40 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown"]):
         payloads = db.scalars(
             select(ScanFinding.payload).where(ScanFinding.scan_id == scan_id)
             .order_by(ScanFinding.category, ScanFinding.file, ScanFinding.fingerprint)).all()
-        findings = list(finding_views(db, job, payloads, {}))
+        findings = sorted(finding_views(db, job, payloads, {}), key=priority)
         overview = metric_overview(db.scalars(select(ScanMetric.payload).where(
             ScanMetric.scan_id == scan_id).execution_options(yield_per=20)))
-        data = {"scan": summary(db, job), "findings": findings,
+        history = db.execute(select(ScanJob.id, ScanJob.status, ScanJob.created_at).where(
+            ScanJob.import_id == job.import_id).order_by(ScanJob.created_at.desc()).limit(10)).all()
+        ai_rows = db.scalars(select(AssistantResponse).where(AssistantResponse.scan_id == job.id,
+                             AssistantResponse.import_id == job.import_id)
+                             .order_by(AssistantResponse.created_at.desc()).limit(50)).all()
+        reviews = []
+        for row in ai_rows:
+            item = row.payload
+            reviews.append({**{key: item[key] for key in ("answer", "root_causes", "remediation", "verification",
+                                                         "provider", "model", "finding_id")},
+                            "citations": [{key: ref[key] for key in ("file", "start_line", "end_line")}
+                                          for ref in item["citations"]],
+                            "patch_state": ("approved" if row.approved else "proposed") if item["patch"] else None})
+        data = {"schema_version": 2, "scan": summary(db, job), "findings": findings, "ai_reviews": reviews,
+                "history": [{"id": row.id, "status": row.status, "created_at": row.created_at.isoformat()} for row in history],
                 "counts": dict(Counter(item["severity"] for item in findings)), "quality_metrics": overview,
                 "security": security_overview(item for item in findings if item["category"] == "security")}
+        if result := report_data(db, job.import_id):
+            data["intelligence"] = result
     if format == "json":
         return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="repoguard-scan.json"'})
+    if format == "csv":
+        return csv_report(data)
+    if format == "pdf":
+        return pdf_report(data)
     scan = data["scan"]
     lines = ["# RepoGuard scan", "", f"Repository: {markdown_text(scan['repository'] or scan['source_kind'])}",
              f"Status: {scan['status']}", f"Snapshot: {scan['snapshot']}",
              f"Files processed: {scan['processed']} / {scan['total']}",
              "Completion records processing progress. Coverage and findings determine what was verified.",
+             "Findings by severity: " + (", ".join(f"{level} {count}" for level, count in data["counts"].items()) or "none"),
              "", "## Coverage", ""]
     lines.extend(f"- {tool}: {state}" for tool, state in sorted(scan["coverage"]["tools"].items()))
     for group in ("quality", "builtin_security"):
@@ -181,11 +211,11 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown"]):
     lines.extend([f"- Entries skipped by ingestion: {scan['coverage']['ingest_skipped']}",
                   f"- Finding limit reached: {scan['coverage']['findings_limited']}"])
     dependency_coverage = scan["coverage"].get("dependency") or {}
-    if dependency_coverage:
+    if dependency_coverage.get("osv_checked") is not None and dependency_coverage.get("candidate_entries") is not None:
         lines.append(f"- OSV checked {dependency_coverage['osv_checked']} / {dependency_coverage['candidate_entries']} supported package versions.")
-        lines.extend(f"- {markdown_text(reason)}" for reason in dependency_coverage["reasons"])
-    elif scan["coverage"]["tools"].get("osv") == "UNVERIFIED":
-        lines.append("- Detailed coverage reasons were not recorded for this scan.")
+    lines.extend(f"- {markdown_text(reason)}" for reason in (dependency_coverage.get("reasons") or []))
+    if scan["coverage"]["dependency_details"] == "UNVERIFIED":
+        lines.append("- Dependency coverage details are incomplete or were not recorded (UNVERIFIED).")
     lines.extend(["", "## Quality metrics", ""])
     lines.extend(f"- {key.replace('_', ' ')}: {value if value is not None else 'Unavailable'}"
                  for key, value in data["quality_metrics"].items())
@@ -209,5 +239,18 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown"]):
         lines.extend(["", f"Evidence: {markdown_text(item['evidence'])}", "", markdown_text(item["explanation"]),
                       "", f"Impact: {markdown_text(item['impact'])}",
                       "", f"Remediation: {markdown_text(item['remediation'])}", ""])
+    if result := data.get("intelligence"):
+        lines.extend(markdown_intelligence(result))
+    lines.extend(["", "## Snapshot scan history", ""])
+    lines.extend(f"- {row['created_at']} | {row['status']} | {row['id']}" for row in data["history"])
+    if reviews:
+        lines.extend(["", "## Unverified AI reviews", ""])
+        for item in reviews:
+            lines.extend([f"### {markdown_text(item['finding_id'] or 'Repository review')}", "",
+                          markdown_text(item["answer"]), ""])
+            lines.extend(f"- Possible root cause: {markdown_text(text)}" for text in item["root_causes"])
+            lines.extend(f"- Remediation {i}: {markdown_text(text)}" for i, text in enumerate(item["remediation"], 1))
+            lines.extend(f"- Citation {markdown_text(ref['file'])}:{ref['start_line'] or '?'}-{ref['end_line'] or '?'}"
+                         for ref in item["citations"])
     return PlainTextResponse("\n".join(lines), media_type="text/markdown",
                              headers={"Content-Disposition": 'attachment; filename="repoguard-scan.md"'})

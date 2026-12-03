@@ -1,5 +1,5 @@
 from functools import lru_cache
-from pydantic import field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     gitleaks_image: str = ""
     trivy_image: str = ""
     semgrep_rules: str = ""
+    embedding_model_dir: str = ""
+    embedding_model_version: str = ""
+    semantic_threshold: float = Field(0.85, ge=0, le=1)
+    use_pgvector: bool = False
+    openai_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+    anthropic_api_key: SecretStr = SecretStr("")
     env: str = "local"
     version: str = "0.1.0"
 

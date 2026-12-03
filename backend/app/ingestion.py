@@ -15,6 +15,7 @@ MAX_FILE = 512 * 1024
 MAX_ENTRIES = 5000
 EXCLUDED = {".git", ".venv", "venv", "node_modules", "vendor", "dist", "build", "__pycache__", "target", ".next"}
 GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})/?")
+WINDOWS_DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])(?:\..*)?", re.I)
 
 
 def github_archive(url: str) -> bytes:
@@ -57,8 +58,14 @@ def archive_files(data: bytes, strip_root: bool):
         if len(entries) > MAX_ENTRIES or sum(e.file_size for e in entries) > MAX_TOTAL:
             raise ValueError("ZIP exceeds its entry or expanded size limit")
         seen = set()
+        files, directories, spellings = set(), set(), {}
         for entry in entries:
-            path = safe_path(entry.orig_filename)
+            portable = entry.orig_filename.replace("\\", "/")
+            path = safe_path(portable)
+            parts = path.split("/")
+            if "//" in portable or any(part.endswith((".", " ")) or WINDOWS_DEVICE.fullmatch(part)
+                   or any(char in part for char in '<>"|?*') for part in parts):
+                raise ValueError("Invalid Windows ZIP path")
             mode = stat.S_IFMT(entry.external_attr >> 16)
             if mode not in {0, stat.S_IFREG, stat.S_IFDIR} or entry.flag_bits & 1:
                 raise ValueError("ZIP contains a special or encrypted entry")
@@ -66,8 +73,22 @@ def archive_files(data: bytes, strip_root: bool):
             if key in seen:
                 raise ValueError("ZIP contains duplicate paths")
             seen.add(key)
-            if entry.is_dir():
+            is_directory = portable.endswith("/") or mode == stat.S_IFDIR
+            parents = set()
+            for i in range(1, len(parts) + 1):
+                prefix = "/".join(parts[:i])
+                folded = prefix.casefold()
+                if spellings.setdefault(folded, prefix) != prefix:
+                    raise ValueError("ZIP contains conflicting path spelling")
+                if i < len(parts):
+                    parents.add(folded)
+            if parents & files or not is_directory and key in directories:
+                raise ValueError("ZIP contains conflicting paths")
+            directories.update(parents)
+            if is_directory:
+                directories.add(key)
                 continue
+            files.add(key)
             if strip_root:
                 _, sep, path = path.partition("/")
                 if not sep:

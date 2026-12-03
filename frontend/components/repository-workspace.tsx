@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ScanPanel } from "@/components/scan-panel";
+import { ContextPanel } from "@/components/context-panel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Archive, Check, ChevronRight, Code, Copy, FileText, Folder, GitFork, Search, Settings2, ScanSearch, FolderGit2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
@@ -142,6 +143,7 @@ export function RepositoryWorkspace({ view }: { view: "repositories" | "analysis
   const router = useRouter();
   const selected = useSearchParams().get("import") ?? "";
   const [kind, setKind] = useState<Kind>("zip");
+  const [zipBaseline, setZipBaseline] = useState("");
   const [history, setHistory] = useState<Job[]>([]);
   const [job, setJob] = useState<Job>();
   const [offset, setOffset] = useState(0);
@@ -204,7 +206,12 @@ export function RepositoryWorkspace({ view }: { view: "repositories" | "analysis
     setSending(true);
     setSubmitError("");
     try {
-      const suffix = value instanceof File ? `?filename=${encodeURIComponent(value.name)}` : "";
+      const params = new URLSearchParams();
+      if (value instanceof File) {
+        params.set("filename", value.name);
+        if (zipBaseline) params.set("base_import", zipBaseline);
+      }
+      const suffix = params.size ? `?${params}` : "";
       const result = await read<{ id: string }>(`${API}/${kind}${suffix}`, {
         method: "POST",
         headers: { "Content-Type": kind === "zip" ? "application/zip" : "application/json" },
@@ -254,6 +261,14 @@ export function RepositoryWorkspace({ view }: { view: "repositories" | "analysis
             {sending ? "Submitting…" : "Import and index"}
           </button>
         </div>
+        {kind === "zip" && history.some(item => item.kind === "zip" && item.status === "completed") &&
+          <label className="grid max-w-xl gap-1.5 text-sm font-medium">ZIP repository
+            <select className={`${field} [&>option]:bg-[var(--bg1)]`} value={zipBaseline} onChange={event => setZipBaseline(event.target.value)}>
+              <option value="">Create a separate repository</option>
+              {history.filter(item => item.kind === "zip" && item.status === "completed").map(item =>
+                <option value={item.id} key={item.id}>Link to {item.name || "ZIP archive"} · {new Date(item.created_at).toLocaleString()}</option>)}
+            </select>
+          </label>}
       </form>
       {submitError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{submitError}</p>}
     </section>}
@@ -299,6 +314,7 @@ export function RepositoryWorkspace({ view }: { view: "repositories" | "analysis
       </>}
     </section>
     {analysis && current?.status === "completed" && <>
+      <ContextPanel key={`context:${current.id}`} mode="analysis" importId={current.id} />
       <ScanPanel key={current.id} mode="analysis" importId={current.id} />
       <Distribution languages={current.languages} />
       <section className="glass space-y-4 p-4 sm:p-6">

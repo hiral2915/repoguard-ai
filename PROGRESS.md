@@ -2,7 +2,7 @@
 
 ## Current state
 
-T01 and T02 passed local verification on Windows with Python 3.12.10 in `backend/.venv`, Node.js 24.11.1, and SQLite. T03 local scanning is implemented. See the verification status below.
+T01–T04 passed local verification on Windows with Python 3.12.10 in `backend/.venv`, Node.js 24.11.1, and SQLite. Live PostgreSQL/pgvector and optional isolated security-tool deployment remain unverified.
 
 ## T01 verification
 
@@ -58,3 +58,38 @@ T01 and T02 passed local verification on Windows with Python 3.12.10 in `backend
 - An isolated live OSV fixture completed with one confirmed CVE and one unsupported dependency declaration. OSV correctly remained `UNVERIFIED`. JSON and Markdown both included the CVE and redacted the fixture credential.
 - Follow-up code touched shared scan presentation and layout, the four scan routes, OSV metadata and coverage, scan API/report views, optional tool coverage, and backend regression tests. No migration was needed.
 - The 44-test backend suite, Alembic schema check, typecheck, and production build passed. Chrome verified all four development routes at 320, 768, and 1440 pixels with a deeply nested path, persisted scan data, no horizontal overflow, no hydration warnings in a clean profile, and light-theme persistence.
+
+## T04 implementation batch
+
+- Added migration `0005`, immutable snapshot intelligence jobs and reusable parser/embedding caches. ZIP snapshots use explicit lineage. New folder and GitHub imports derive lineage from their source.
+- Added normalized AST fingerprints, ranked search, static NetworkX dependency graphs, drift and reverse dependency paths. Added React Flow, duplication views, and JSON/Markdown exports.
+- The initial T04 migration and schema check passed and all 44 pre-existing backend tests passed. React Flow 13 uses CSS theme inheritance. Its removed `colorMode` prop was identified by typecheck and removed.
+- The completed fixture suite has 54 tests, covering normalized and exact matching, unrelated blocks, snapshot isolation, redaction, embedding-cache reuse and version changes, graph cycles and unresolved imports, drift, transitive impact, and both report formats. SQLite reached `0005`, the schema check passed, and PostgreSQL migration DDL generated offline.
+- Typecheck and the production build passed. Chrome verified indexing and keyword search, React Flow filters, node details, zoom, dark/light colors, linked ZIP comparison, impact traces, duplication evidence, and JSON/Markdown exports. The browser run used isolated SQLite fixtures with embeddings disabled.
+- Live PostgreSQL/pgvector is unavailable on this host. The portable cosine path passed the fixture tests. Static resolution currently covers Python and JS/TS/TSX, and architecture policy evaluation supported by user-authored rules remains outside this batch.
+- The Windows CPU runtime installed at Sentence Transformers 5.7.0 and `pip check` passed. The reviewed offline model emitted 384-dimensional vectors, scored the labeled similar pair at 0.7755 and the unrelated pair at 0.3420, and verified a semantic candidate, hybrid ranking, and reuse of all four embeddings after reindexing. The fixture threshold was 0.5588. The app default remains 0.85 and is configurable.
+- A controlled 5,000-file graph with 4,999 edges returned 120 impact records with capped path lengths in 1.04 seconds. This was a local fixture measurement.
+- Optional installation initially rejected a pip constraint containing extras. The matching requirements file and a bounded retry reused downloaded wheels and completed. For live pgvector verification, start PostgreSQL with the extension, migrate, configure the local model and set `REPOGUARD_USE_PGVECTOR=true`, then verify that a fixture query returns `pgvector` as its vector backend.
+- T04 files include `backend/app/context_*.py`, `app/api/intelligence.py`, the existing repository and scan routes, settings and models, `alembic/versions/0005_intelligence.py`, backend requirements and fixtures, and the frontend `context-panel.tsx`, `dependency-graph.tsx`, shared repository workspace, Architecture, Quality, Reports, and lockfile.
+
+## T04 manual-review follow-up
+
+- Exact path and symbol hits suppress broader hits. Keyword results require all meaningful terms, and semantic-only results require higher confidence. Short supported functions now retain redacted snippets and can be embedded without entering clone groups. Reindex existing snapshots to apply extraction version 4.
+- Redaction retains small integers and an allowlist of protocol and encoding constants when the block has no credential-like context. Windows ZIP separators are canonicalized before traversal, Windows alias, duplicate, and hierarchy validation.
+- The real offline model scored the related pair 0.7890, unrelated pair 0.3571, and subtraction variant 0.8735. At the fixture threshold of 0.70, the shared-code and arithmetic checks retained the positive and rejected the high-cosine negative. The default remains 0.85.
+- React Flow now groups connected modules into dependency columns and separates isolated nodes. Edges show importer-to-dependency arrows, long labels have full-path tooltips, and the initial fit leaves zoom headroom.
+- 62 backend tests passed using the offline model. The regression reopened SQLite to read persisted candidates, verified cache reuse and model-version invalidation, and checked comparison exports. The focused export test also passed after adding Markdown evidence assertions. Alembic, frontend typecheck, and production build passed. A Python string-escaping error in the initial search edit was corrected before the passing run.
+- Chrome verified arrows, dotted-module search, zoom, and dark/light colors against the locally served production build.
+
+## T05 implementation
+
+- Added migration `0006`, non-secret provider settings, four HTTP adapters, and snapshot-scoped retrieval with bounded evidence and structured, validated output. Stored results include model, reported token use, verified citation ranges, and approval state. Cloud requests require per-request consent. Declared hypotheses and remediation remain unverified AI output.
+- Added Assistant and Settings pages, finding review links, and PDF and CSV downloads alongside expanded JSON and Markdown reports. Reports retain deterministic findings and coverage when providers are unavailable. Approved patches download for manual review and never modify the workspace.
+- SQLite migrated to `0006`. `alembic check` and `pip check` passed. The full Python 3.12 suite passed 66 tests with the optional Ollama test skipped at first. The Ollama test passed separately against native Windows Ollama 0.40.19 and the checksum-verified Qwen 0.5B GGUF on CPU. It returned a citation to `numbers.py`, reported usage, and reused the cached response on the second request. Pytest needed access to its Windows temporary directory. Frontend typecheck and production build passed.
+- The Ollama registry could not resolve on this host. A checksum-verified public Qwen GGUF imported into the official Windows runtime allowed the live test to complete. No repository source was sent to a cloud provider during testing.
+- Main changes are in `backend/app/api/assistant.py`, `backend/app/llm_providers.py`, `backend/app/api/scans.py`, `backend/app/report_exports.py`, migration `0006_assistant.py`, `backend/tests/test_assistant.py`, and the frontend Assistant, Settings, and scan panels. Cloud completion calls require user-provided API keys and remain unverified. The README gives the local citation, approval, and export checks.
+
+## Legacy dependency coverage fix
+
+- Security handles missing or null dependency details and reasons. The shared scan API and all four exports explicitly identify incomplete details as `UNVERIFIED` while retaining recorded scanner results and known counts.
+- All 13 scan tests passed, including four legacy coverage cases through the Security and Quality APIs and report exports. Frontend typecheck and production build passed. The build needed an unsandboxed retry and an explicit Node heap limit after worker spawn and memory errors.

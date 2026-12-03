@@ -17,8 +17,8 @@ type Dependency = {
   advisories: string[]; cwe: string[]; fixed_versions: string[]; severity_source?: string | null;
 };
 type DependencyCoverage = {
-  opted_in: boolean; candidate_entries: number; osv_checked: number;
-  registry_checked: number; unsupported_entries: number; reasons: string[];
+  opted_in?: boolean | null; candidate_entries?: number | null; osv_checked?: number | null;
+  registry_checked?: number | null; unsupported_entries?: number | null; reasons?: string[] | null;
 };
 type MetricOverview = {
   files: number; loc: number; callables: number; mean_cyclomatic: number | null;
@@ -34,11 +34,13 @@ type Finding = {
   explanation: string; impact: string; remediation: string; verification_status: string; detector: string;
 };
 type Scan = {
+  import_id: string;
   id: string; repository: string | null; source_kind: string; status: string; created_at: string;
   processed: number; total: number; cancel_requested: boolean; snapshot: string; error: string | null;
   coverage: {
     quality: Record<string, number>; builtin_security: Record<string, number>;
-    tools: Record<string, string>; ingest_skipped: number; findings_limited: boolean; dependency?: DependencyCoverage;
+    tools: Record<string, string>; ingest_skipped: number; findings_limited: boolean;
+    dependency?: DependencyCoverage | null; dependency_details?: "RECORDED" | "UNVERIFIED";
   };
   breakdown?: Record<string, number>; matches?: number; findings?: Finding[];
   security?: {
@@ -171,7 +173,8 @@ function SecurityOverview({ scan }: { scan: Scan }) {
 
 function Coverage({ scan, quality }: { scan: Scan; quality: boolean }) {
   const dependency = scan.coverage.dependency;
-  const partial = scan.coverage.findings_limited || scan.coverage.ingest_skipped > 0 ||
+  const missingDependencyDetails = scan.coverage.dependency_details !== "RECORDED";
+  const partial = missingDependencyDetails || scan.coverage.findings_limited || scan.coverage.ingest_skipped > 0 ||
     Object.entries(scan.coverage.builtin_security).some(([state, count]) => count > 0 && state !== "PASSED") ||
     ["semgrep", "gitleaks", "osv", "registry"].some(tool =>
       !["PASSED", "NOT_SUPPORTED"].includes(scan.coverage.tools[tool]));
@@ -188,13 +191,16 @@ function Coverage({ scan, quality }: { scan: Scan; quality: boolean }) {
           <dd className="muted mt-1">{label(scan.coverage.tools[tool] ?? "UNVERIFIED")}</dd>
         </div>)}
       </dl>
-      {dependency ? <div className="space-y-1 text-sm">
-        {dependency.opted_in && <p>OSV queried {dependency.osv_checked} of {dependency.candidate_entries} supported package versions.
-          {" "}{dependency.unsupported_entries} unsupported declarations or manifests. Registry responses {dependency.registry_checked}.</p>}
-        {dependency.reasons.map(reason => <p key={reason} className="muted">{reason}</p>)}
-      </div> : scan.coverage.tools.osv === "UNVERIFIED" && <p className="muted text-sm">
-        This saved scan has no detailed OSV coverage record. Confirmed advisories still apply to the versions OSV matched.
-        Run a new scan to record the query counts and reasons.
+      {dependency && <div className="space-y-1 text-sm">
+        {dependency.opted_in && dependency.osv_checked != null && dependency.candidate_entries != null &&
+          <p>OSV queried {dependency.osv_checked} of {dependency.candidate_entries} supported package versions.</p>}
+        {dependency.opted_in && dependency.unsupported_entries != null &&
+          <p>{dependency.unsupported_entries} unsupported declarations or manifests.</p>}
+        {dependency.opted_in && dependency.registry_checked != null && <p>Registry responses {dependency.registry_checked}.</p>}
+        {dependency.reasons?.map(reason => <p key={reason} className="muted">{reason}</p>)}
+      </div>}
+      {!active(scan) && missingDependencyDetails && <p className="muted text-sm">
+        Dependency coverage details are incomplete or were not recorded. Confirmed advisories still apply to the versions OSV matched.
       </p>}
     </>}
     <p className="muted text-sm">{scan.coverage.ingest_skipped} entries skipped by ingestion.</p>
@@ -204,7 +210,7 @@ function Coverage({ scan, quality }: { scan: Scan; quality: boolean }) {
   </section>;
 }
 
-function FindingCard({ item }: { item: Finding }) {
+function FindingCard({ item, scan }: { item: Finding; scan: Scan }) {
   return <details className="glass min-w-0 p-3 text-sm sm:p-4">
     <summary className="cursor-pointer">
       <span className="font-semibold">{item.title}</span>
@@ -223,6 +229,7 @@ function FindingCard({ item }: { item: Finding }) {
         <div><dt className="muted">Impact</dt><dd>{item.impact}</dd></div>
         <div><dt className="muted">Remediation</dt><dd>{item.remediation}</dd></div>
       </dl>
+      <Link className={action} href={`/assistant?import=${scan.import_id}&scan=${scan.id}&finding=${item.id}`}>Review with assistant</Link>
     </div>
   </details>;
 }
@@ -340,8 +347,8 @@ export function ScanPanel({ mode, importId }: { mode: "analysis" | "security" | 
         {scan.error && <p role="alert" className="text-red-700 dark:text-red-300">{scan.error}</p>}
         {mode === "reports" && <div className="flex flex-wrap gap-3">
           {active(scan) ? <p className="muted text-sm">Downloads are available when the scan finishes.</p>
-            : ["json", "markdown"].map(format => <a className={action} key={format} href={`${API}/${scan.id}/report/${format}`}>
-              <Download size={16} />Download {format === "json" ? "JSON" : "Markdown"}
+            : Object.entries({ pdf: "PDF", csv: "CSV", json: "JSON", markdown: "Markdown" }).map(([format, label]) => <a className={action} key={format} href={`${API}/${scan.id}/report/${format}`}>
+              <Download size={16} />Download {label}
             </a>)}
         </div>}
       </>}
@@ -374,7 +381,7 @@ export function ScanPanel({ mode, importId }: { mode: "analysis" | "security" | 
             </select>
           </div>
           {!count && <p className="muted text-sm">No findings match the current view.</p>}
-          {scan.findings?.map(item => <FindingCard item={item} key={item.id} />)}
+          {scan.findings?.map(item => <FindingCard item={item} scan={scan} key={item.id} />)}
           {count > 40 && <div className="flex flex-wrap gap-2">
             <button className={action} disabled={!offset} onClick={() => setOffset(offset - 40)}>Previous findings</button>
             <button className={action} disabled={offset + 40 >= count} onClick={() => setOffset(offset + 40)}>Next findings</button>

@@ -13,10 +13,14 @@ Execute the first unfinished task in small runnable batches. Follow AGENTS.md an
 - [x] T03 — Security and code quality
   Implement QualityGuard and SecureGuard: language-aware metrics, smells, documentation, testability, performance heuristics, Semgrep/Gitleaks/OSV/optional Trivy, dependency registry checks, redacted unified findings and real dashboard filters. Add known-defect fixtures and basic downloadable JSON/Markdown report. Unavailable tools must be visible. Deliver usable import-to-report workflow.
   Local workflow passed 44 backend tests, Alembic check, typecheck, production build, Chrome viewport checks, live OSV verification, and native Windows scanner fixtures. Optional isolated image-runner deployment remains unverified.
-- [ ] T04 — Semantic duplication and architecture
+  Legacy dependency coverage now displays as unverified when details are missing. Regression coverage includes all four report formats.
+- [x] T04 — Semantic duplication and architecture
   Normalized AST hashes, local embeddings, pgvector hybrid retrieval, cross-file clone detection, reuse recommendations, NetworkX dependency graph, cycles, architecture rules, Git diff impact and regression risks. React Flow visualization; calibrate similarity and report unresolved edges. Test and bound resource usage.
-- [ ] T05 — LLM intelligence and comprehensive reports
+  Verified locally with 54 tests, SQLite migration 0005, the production build, Chrome, and a real offline CPU embedding model. Live PostgreSQL/pgvector remains unverified.
+  Follow-up refined search, short-function indexing, clone filtering, graph layout, and Windows ZIP validation. Verified with 62 backend tests and a production frontend build.
+- [x] T05 — LLM intelligence and comprehensive reports
   Configurable Gemini/OpenAI/Anthropic/Ollama adapters, structured outputs, RAG, consent, redaction, caching and token budgets. AI explanations, root causes, suggested patches, prioritized remediation and repository assistant. Consolidated PDF/CSV/JSON/Markdown reports across all engineering categories, evidence and coverage. Basic scanning/reporting works without LLM. No invented results.
+  Verified the keyless workflow, four report formats, and native Windows Ollama citation and cache reuse. Authenticated cloud calls remain unverified without API keys.
 - [ ] T06 — Requirements and automated testing
   IntentGuard extraction, ambiguity, approval/versioning, traceability and evidence status. TestGuard generation, approved language-specific runners, isolated execution, expected/actual, regression and coverage. Validate isolation before running imported code; fail closed. Implement configurable PASS/FAIL/REVIEW_REQUIRED gates and UI.
 - [ ] T07 — Integrations and research

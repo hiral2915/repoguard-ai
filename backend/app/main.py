@@ -6,8 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from . import scan_jobs
-from .api import health, repositories, scans
+from . import context_jobs, scan_jobs
+from .api import assistant, health, intelligence, repositories, scans
 from .config import get_settings
 
 settings = get_settings()
@@ -19,6 +19,7 @@ async def lifespan(_app: FastAPI):
         try:
             await run_in_threadpool(repositories.recover_interrupted_imports)
             await run_in_threadpool(scan_jobs.recover)
+            await run_in_threadpool(context_jobs.recover)
         except SQLAlchemyError:
             logging.getLogger(__name__).warning("Could not recover interrupted repository imports")
     yield
@@ -31,6 +32,8 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(repositories.router)
 app.include_router(scans.router)
+app.include_router(intelligence.router)
+app.include_router(assistant.router)
 
 
 def run() -> None:
