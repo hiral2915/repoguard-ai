@@ -81,21 +81,29 @@ def csv_cell(value):
 
 
 def csv_report(data):
+    return csv_rows(export_rows(data))
+
+
+def csv_rows(rows, filename="repoguard-scan.csv"):
     buffer = StringIO()
     writer = csv.writer(buffer)
     writer.writerow(("section", "title", "file", "start_line", "end_line", "severity", "verification", "evidence", "impact", "remediation"))
-    writer.writerows(tuple(map(csv_cell, row)) for row in export_rows(data))
+    writer.writerows(tuple(map(csv_cell, row)) for row in rows)
     return Response(buffer.getvalue().encode("utf-8-sig"), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="repoguard-scan.csv"'})
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 def pdf_report(data):
+    return pdf_rows(export_rows(data, 100))
+
+
+def pdf_rows(rows, title="RepoGuard engineering report", filename="repoguard-scan.pdf"):
     buffer = BytesIO()
     styles = getSampleStyleSheet()
     styles["Heading3"].textColor = colors.HexColor("#3730a3")
-    story = [Paragraph("RepoGuard engineering report", styles["Title"]), Spacer(1, 10)]
-    for section, title, file, start, end, severity, status, evidence, impact, remediation in export_rows(data, 100):
-        heading = f"{section} | {title}" + (f" | {severity}" if severity else "")
+    story = [Paragraph(escape(title), styles["Title"]), Spacer(1, 10)]
+    for section, label, file, start, end, severity, status, evidence, impact, remediation in rows:
+        heading = f"{section} | {label}" + (f" | {severity}" if severity else "")
         # Keep headings short enough to travel with the first body lines.
         story.append(Paragraph(escape(heading[:110] + ("…" if len(heading) > 110 else "")), styles["Heading3"]))
         fields = [
@@ -111,7 +119,7 @@ def pdf_report(data):
         canvas.setFont("Helvetica", 9)
         canvas.drawRightString(document.pagesize[0] - 45, 34, f"RepoGuard | {document.page}")
 
-    SimpleDocTemplate(buffer, title="RepoGuard engineering report", bottomMargin=54).build(
+    SimpleDocTemplate(buffer, title=title, bottomMargin=54).build(
         story, onFirstPage=page_number, onLaterPages=page_number)
     return Response(buffer.getvalue(), media_type="application/pdf",
-                    headers={"Content-Disposition": 'attachment; filename="repoguard-scan.pdf"'})
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})

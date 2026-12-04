@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from . import context_jobs, scan_jobs
-from .api import assistant, defect_risk, health, intelligence, repositories, scans, verification
+from .api import assistant, defect_risk, health, intelligence, repositories, research, scans, verification
 from .config import get_settings
 
 settings = get_settings()
@@ -37,6 +37,7 @@ app.include_router(intelligence.router)
 app.include_router(assistant.router)
 app.include_router(verification.router)
 app.include_router(defect_risk.router)
+app.include_router(research.router)
 
 
 def run() -> None:

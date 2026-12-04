@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, JSON, LargeBinary, String
+from sqlalchemy import DateTime, ForeignKey, Index, JSON, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -162,3 +162,28 @@ class IsolatedTestRun(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ResearchExperiment(Base):
+    __tablename__ = "research_experiments"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    title: Mapped[str] = mapped_column(String(160))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ResearchObservation(Base):
+    __tablename__ = "research_observations"
+    __table_args__ = (UniqueConstraint("experiment_id", "task", "cohort", name="uq_research_task_cohort"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    experiment_id: Mapped[str] = mapped_column(ForeignKey("research_experiments.id"))
+    task: Mapped[str] = mapped_column(String(64))
+    cohort: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class ResearchTelemetry(Base):
+    __tablename__ = "research_telemetry"
+    observation_id: Mapped[str] = mapped_column(ForeignKey("research_observations.id"), primary_key=True)
+    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)
