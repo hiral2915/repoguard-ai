@@ -13,7 +13,8 @@ MAX_ARCHIVE = 16 * 1024 * 1024
 MAX_TOTAL = 32 * 1024 * 1024
 MAX_FILE = 512 * 1024
 MAX_ENTRIES = 5000
-EXCLUDED = {".git", ".venv", "venv", "node_modules", "vendor", "dist", "build", "__pycache__", "target", ".next"}
+EXCLUDED = {".git", ".venv", "venv", "node_modules", "vendor", "dist", "build", "__pycache__", "target", ".next",
+            ".defect-risk"}
 GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})/?")
 WINDOWS_DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])(?:\..*)?", re.I)
 

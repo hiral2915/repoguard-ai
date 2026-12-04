@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import scan_jobs, verification
+from .. import defect_risk, scan_jobs, verification
+from ..config import get_settings
 from ..dependency_checks import coordinates
 from ..models import AssistantResponse, RepositoryFile, RepositoryImport, ScanFinding, ScanJob, ScanMetric
 from ..report_exports import csv_report, pdf_report, priority
@@ -193,6 +194,7 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown", "
         if result := report_data(db, job.import_id):
             data["intelligence"] = result
         data["verification"] = verification.dossier(db, job.import_id, job, include_report=True)
+        data["defect_risk"] = defect_risk.rankings(get_settings().defect_risk_dir, db.get(RepositoryImport, job.import_id))
     if format == "json":
         return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="repoguard-scan.json"'})
     if format == "csv":
@@ -226,6 +228,10 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown", "
         else:
             label = markdown_text(label)
         lines.append(f"- {label} **`{state}`** {markdown_text(evidence)}".rstrip())
+    lines.extend(["", "## Commit defect risk", ""])
+    for section, title, _, _, _, _, state, evidence, _, _ in defect_risk.report_rows(data["defect_risk"]):
+        label = f"{section} / {title}" if section != "Commit defect risk" else title
+        lines.append(f"- {markdown_text(label)} **`{state}`** {markdown_text(evidence)}")
     lines.extend(["", "## Quality metrics", ""])
     lines.extend(f"- {key.replace('_', ' ')}: {value if value is not None else 'Unavailable'}"
                  for key, value in data["quality_metrics"].items())

@@ -10,6 +10,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from .verification import report_rows
+from .defect_risk import report_rows as risk_rows
 
 ORDER = {level: position for position, level in enumerate(("critical", "high", "medium", "low", "info"))}
 
@@ -33,6 +34,8 @@ def export_rows(data, limit=None):
         yield ("History", run["created_at"], "", "", "", "", run["status"], run["id"], "", "")
     if dossier := data.get("verification"):
         yield from report_rows(dossier)
+    if risk := data.get("defect_risk"):
+        yield from risk_rows(risk)
     findings = data["findings"]
     for item in findings[:limit]:
         yield (item["category"], item["title"], item["file"], item["start_line"], item["end_line"],

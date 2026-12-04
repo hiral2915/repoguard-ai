@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     gitleaks_image: str = ""
     trivy_image: str = ""
     test_image: str = ""
+    defect_risk_dir: str = ""
     semgrep_rules: str = ""
     embedding_model_dir: str = ""
     embedding_model_version: str = ""

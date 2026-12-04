@@ -27,3 +27,4 @@ coverage/
 .DS_Store
 Thumbs.db
 *.zip
+backend/.defect-risk/
