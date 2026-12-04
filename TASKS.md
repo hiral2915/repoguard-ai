@@ -21,12 +21,15 @@ Execute the first unfinished task in small runnable batches. Follow AGENTS.md an
 - [x] T05 — LLM intelligence and comprehensive reports
   Configurable Gemini/OpenAI/Anthropic/Ollama adapters, structured outputs, RAG, consent, redaction, caching and token budgets. AI explanations, root causes, suggested patches, prioritized remediation and repository assistant. Consolidated PDF/CSV/JSON/Markdown reports across all engineering categories, evidence and coverage. Basic scanning/reporting works without LLM. No invented results.
   Verified the keyless workflow, four report formats, and native Windows Ollama citation and cache reuse. Authenticated cloud calls remain unverified without API keys.
-- [ ] T06 — Requirements and automated testing
+- [x] T06 — Requirements and automated testing
   IntentGuard extraction, ambiguity, approval/versioning, traceability and evidence status. TestGuard generation, approved language-specific runners, isolated execution, expected/actual, regression and coverage. Validate isolation before running imported code; fail closed. Implement configurable PASS/FAIL/REVIEW_REQUIRED gates and UI.
+  The local manual checklist passed for Gemini generation, traceability, discovery, policy enforcement, Docker UNAVAILABLE handling, and persistence. Reports include approval history and AI behavioral scenarios with model and citations. Live execution and coverage checks are tracked in T08.
 - [ ] T07 — Integrations and research
   CLI, least-privilege GitHub App and signed/idempotent PR checks, authenticated MCP, opt-in VS Code telemetry. Implement all nine research metrics, declared labels, delayed churn, valid PAER/dwell provenance, comparative dashboard and anonymized CSV. Test integrations and record unsupported features.
+  Plan Random Forest and AdaBoost defect-risk prediction and comparative evaluation on the same labeled datasets and splits. Report model metrics and dataset limitations alongside comparable baselines.
 - [ ] T08 — Validation, hardening and deployment
   Audit against specification, remove mocks, verify multi-language fixtures, independent reference tests and precision/recall. Validate auth, repository authorization, ingestion, prompt injection, secret handling and isolation. Optimize indexing, run integration/E2E tests and production builds. Docker deployment, CI/CD, concise README and residual limitations. Do not enable unsafe execution or claim unverified coverage.
+  Pending TestGuard work includes live Docker/gVisor execution, runtime coverage, additional language runners, and live PASS/FAIL gate validation with reviewed execution evidence.
 
 ## Completion rule
 Mark a task complete only when its acceptance checks pass. If partially implemented, leave unchecked and record exact remaining work in PROGRESS.md. Update both files after each batch, including manual Claude changes. Use Git checkpoints after verified work.

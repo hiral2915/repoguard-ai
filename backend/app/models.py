@@ -132,3 +132,33 @@ class AssistantResponse(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     approved: Mapped[bool]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class RequirementRevision(Base):
+    __tablename__ = "requirement_revisions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    import_id: Mapped[str] = mapped_column(ForeignKey("repository_imports.id"), index=True)
+    previous_id: Mapped[str | None] = mapped_column(ForeignKey("requirement_revisions.id"), unique=True)
+    version: Mapped[int]
+    payload: Mapped[dict] = mapped_column(JSON)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class VerificationPolicy(Base):
+    __tablename__ = "verification_policies"
+
+    import_id: Mapped[str] = mapped_column(ForeignKey("repository_imports.id"), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class IsolatedTestRun(Base):
+    __tablename__ = "isolated_test_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    requirement_id: Mapped[str] = mapped_column(ForeignKey("requirement_revisions.id"), index=True)
+    criterion: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16))
+    payload: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

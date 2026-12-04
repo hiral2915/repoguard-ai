@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     semgrep_image: str = ""
     gitleaks_image: str = ""
     trivy_image: str = ""
+    test_image: str = ""
     semgrep_rules: str = ""
     embedding_model_dir: str = ""
     embedding_model_version: str = ""

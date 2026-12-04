@@ -9,6 +9,8 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
+from .verification import report_rows
+
 ORDER = {level: position for position, level in enumerate(("critical", "high", "medium", "low", "info"))}
 
 
@@ -29,6 +31,8 @@ def export_rows(data, limit=None):
         yield ("Quality", key, "", "", "", "", "", value if value is not None else "Unavailable", "", "")
     for run in data["history"]:
         yield ("History", run["created_at"], "", "", "", "", run["status"], run["id"], "", "")
+    if dossier := data.get("verification"):
+        yield from report_rows(dossier)
     findings = data["findings"]
     for item in findings[:limit]:
         yield (item["category"], item["title"], item["file"], item["start_line"], item["end_line"],
@@ -89,20 +93,22 @@ def pdf_report(data):
     story = [Paragraph("RepoGuard engineering report", styles["Title"]), Spacer(1, 10)]
     for section, title, file, start, end, severity, status, evidence, impact, remediation in export_rows(data, 100):
         heading = f"{section} | {title}" + (f" | {severity}" if severity else "")
-        story.append(Paragraph(escape(heading[:400]), styles["Heading3"]))
+        # Keep headings short enough to travel with the first body lines.
+        story.append(Paragraph(escape(heading[:110] + ("…" if len(heading) > 110 else "")), styles["Heading3"]))
         fields = [
+            heading if len(heading) > 110 else "",
             f"{file}:{start or '?'}-{end or '?'}" if file else "",
             status, str(evidence), f"Impact: {impact}" if impact else "",
             f"Remediation: {remediation}" if remediation else "",
         ]
-        story.append(Paragraph("<br/>".join(escape(value[:2200]) for value in fields if value), styles["BodyText"]))
+        story.append(Paragraph("<br/>".join(escape(value) for value in fields if value), styles["BodyText"]))
         story.append(Spacer(1, 6))
 
     def page_number(canvas, document):
         canvas.setFont("Helvetica", 9)
         canvas.drawRightString(document.pagesize[0] - 45, 34, f"RepoGuard | {document.page}")
 
-    SimpleDocTemplate(buffer, title="RepoGuard engineering report").build(
+    SimpleDocTemplate(buffer, title="RepoGuard engineering report", bottomMargin=54).build(
         story, onFirstPage=page_number, onLaterPages=page_number)
     return Response(buffer.getvalue(), media_type="application/pdf",
                     headers={"Content-Disposition": 'attachment; filename="repoguard-scan.pdf"'})

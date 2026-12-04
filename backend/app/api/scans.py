@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import scan_jobs
+from .. import scan_jobs, verification
 from ..dependency_checks import coordinates
 from ..models import AssistantResponse, RepositoryFile, RepositoryImport, ScanFinding, ScanJob, ScanMetric
 from ..report_exports import csv_report, pdf_report, priority
@@ -156,7 +156,7 @@ def metrics(request: Request, scan_id: str, offset: int = Query(0, ge=0)):
 
 
 def markdown_text(value):
-    return "".join(f"&#{ord(char)};" if char in "<>&`*_~[]|\\#!" else char
+    return "".join(f"&#{ord(char)};" if char in "<>&`*_~[]|\\#!@:" else char
                    for char in str(value).replace("\r", " ").replace("\n", " "))
 
 
@@ -192,6 +192,7 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown", "
                 "security": security_overview(item for item in findings if item["category"] == "security")}
         if result := report_data(db, job.import_id):
             data["intelligence"] = result
+        data["verification"] = verification.dossier(db, job.import_id, job, include_report=True)
     if format == "json":
         return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="repoguard-scan.json"'})
     if format == "csv":
@@ -199,6 +200,7 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown", "
     if format == "pdf":
         return pdf_report(data)
     scan = data["scan"]
+    verification_data = data["verification"]
     lines = ["# RepoGuard scan", "", f"Repository: {markdown_text(scan['repository'] or scan['source_kind'])}",
              f"Status: {scan['status']}", f"Snapshot: {scan['snapshot']}",
              f"Files processed: {scan['processed']} / {scan['total']}",
@@ -216,6 +218,14 @@ def report(request: Request, scan_id: str, format: Literal["json", "markdown", "
     lines.extend(f"- {markdown_text(reason)}" for reason in (dependency_coverage.get("reasons") or []))
     if scan["coverage"]["dependency_details"] == "UNVERIFIED":
         lines.append("- Dependency coverage details are incomplete or were not recorded (UNVERIFIED).")
+    lines.extend(["", "## Requirements and testing", ""])
+    for section, title, file, start, end, _, state, evidence, _, _ in verification.report_rows(verification_data):
+        label = f"{section} / {title}"
+        if file:
+            label = f"{markdown_text(label)} ({markdown_text(file)}:{start or '?'}-{end or '?'})"
+        else:
+            label = markdown_text(label)
+        lines.append(f"- {label} **`{state}`** {markdown_text(evidence)}".rstrip())
     lines.extend(["", "## Quality metrics", ""])
     lines.extend(f"- {key.replace('_', ' ')}: {value if value is not None else 'Unavailable'}"
                  for key, value in data["quality_metrics"].items())

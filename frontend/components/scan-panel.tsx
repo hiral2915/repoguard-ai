@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Activity, Download, Play, Search, Shield, Square } from "lucide-react";
 import { useEffect, useState } from "react";
+import { VerificationPanel } from "@/components/verification-panel";
 
 const API = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000") + "/api/scans";
 const severities = ["critical", "high", "medium", "low", "info"];
@@ -251,6 +252,7 @@ export function ScanPanel({ mode, importId }: { mode: "analysis" | "security" | 
   const category = mode === "security" || mode === "quality" ? mode : "";
   const currentId = selected || history[0]?.id;
   const scan = result?.id === currentId ? result : undefined;
+  const verificationSnapshot = mode === "analysis" ? importId : mode === "reports" ? scan?.import_id : undefined;
   const count = scan?.matches ?? 0;
   const total = Object.values(scan?.breakdown ?? {}).reduce((sum, value) => sum + value, 0);
 
@@ -353,6 +355,9 @@ export function ScanPanel({ mode, importId }: { mode: "analysis" | "security" | 
         </div>}
       </>}
     </section>
+    {verificationSnapshot && (mode === "analysis" || mode === "reports") &&
+      <VerificationPanel key={`${verificationSnapshot}:${scan?.id}:${scan?.status}`}
+        mode={mode} importId={verificationSnapshot} scanId={scan?.id} />}
     {scan && <>
       {mode === "security" && <SecurityOverview scan={scan} />}
       {mode === "quality" && !active(scan) && <MetricFiles key={scan.id} scan={scan} />}

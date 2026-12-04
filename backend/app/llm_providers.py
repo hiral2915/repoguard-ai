@@ -16,6 +16,14 @@ class ProviderError(Exception):
         self.status = status
 
 
+class ProposalOutputError(ProviderError):
+    """A structured completion can be retried with a shorter response request."""
+
+
+class ResponseJSONError(ProviderError):
+    """The provider response envelope could not be decoded."""
+
+
 def request_json(method, url, headers=None, payload=None, *, timeout=35, retries=True):
     deadline = monotonic() + timeout
     with httpx.Client(timeout=httpx.Timeout(timeout, connect=3), follow_redirects=False, trust_env=False) as client:
@@ -45,11 +53,11 @@ def request_json(method, url, headers=None, payload=None, *, timeout=35, retries
         except httpx.HTTPError:
             raise ProviderError("Could not connect to the provider.", 503) from None
         except (ValueError, RecursionError):
-            raise ProviderError("Provider returned invalid JSON.") from None
+            raise ResponseJSONError("Provider returned invalid JSON.") from None
     raise ProviderError("Provider request did not complete.")
 
 
-def complete(provider, model, key, system, prompt, output_budget, schema):
+def complete(provider, model, key, system, prompt, output_budget, schema, *, structured_gemini=False):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     if provider == "ollama":
         data = request_json("POST", OLLAMA + "/api/chat", timeout=90, payload={
@@ -67,11 +75,21 @@ def complete(provider, model, key, system, prompt, output_budget, schema):
                             {"model": model, "system": system, "messages": messages[1:], "max_tokens": output_budget})
     else:
         url = "https://generativelanguage.googleapis.com/v1beta/models/" + quote(model, safe="") + ":generateContent"
-        data = request_json("POST", url, {"x-goog-api-key": key}, {
-            "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": output_budget},
-        })
+        generation = {"responseMimeType": "application/json", "maxOutputTokens": output_budget}
+        if structured_gemini:
+            generation["responseJsonSchema"] = schema
+        try:
+            data = request_json("POST", url, {"x-goog-api-key": key}, {
+                "systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": generation,
+            }, retries=not structured_gemini)
+        except ResponseJSONError:
+            if structured_gemini:
+                raise ProposalOutputError("Gemini returned a malformed response envelope") from None
+            raise
+        if structured_gemini:
+            validate_gemini_candidate(data)
 
     try:
         if provider == "ollama":
@@ -87,9 +105,25 @@ def complete(provider, model, key, system, prompt, output_budget, schema):
             reply = "".join(item.get("text", "") for item in data["candidates"][0]["content"]["parts"]
                             if not item.get("thought"))
             usage = tuple((data.get("usageMetadata") or {}).get(name) for name in ("promptTokenCount", "candidatesTokenCount"))
-        if not isinstance(reply, str) or len(reply.encode()) > 24 * 1024:
+        if not isinstance(reply, str) or (structured_gemini and not reply.strip()) or len(reply.encode()) > 24 * 1024:
             raise ValueError
         return reply, dict(zip(("input_tokens", "output_tokens"),
                                (value if type(value) is int and value >= 0 else None for value in usage)))
     except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+        if structured_gemini:
+            raise ProposalOutputError("Gemini returned no usable JSON text") from None
         raise ProviderError("Provider returned an empty, blocked, or unsupported response.") from None
+
+
+def validate_gemini_candidate(data):
+    try:
+        reason = data["candidates"][0]["finishReason"]
+    except (KeyError, IndexError, TypeError):
+        feedback = data.get("promptFeedback") if isinstance(data, dict) else None
+        if isinstance(feedback, dict) and feedback.get("blockReason"):
+            raise ProviderError("Gemini blocked the proposal request.")
+        raise ProposalOutputError("Gemini returned no complete proposal candidate") from None
+    if reason == "MAX_TOKENS":
+        raise ProposalOutputError("Gemini truncated the proposal at the output token limit")
+    if reason != "STOP":
+        raise ProviderError("Gemini stopped generation before completing the proposal.")
